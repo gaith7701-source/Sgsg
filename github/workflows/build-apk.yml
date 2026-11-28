@@ -1,0 +1,42 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Create signing key
+        run: keytool -genkey -v -keystore app.keystore -alias studentkey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=StudentResults"
+
+      - name: Build APK
+        run: >
+          dotnet publish StudentResults.csproj -f net8.0-android -c Release
+          -p:AndroidKeyStore=true
+          -p:AndroidSigningKeyStore=app.keystore
+          -p:AndroidSigningKeyAlias=studentkey
+          -p:AndroidSigningKeyPass=123456
+          -p:AndroidSigningStorePass=123456
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudentResults-apk
+          path: "**/bin/Release/**/*.apk"
